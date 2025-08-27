@@ -1,0 +1,172 @@
+import pygame, sys, random, math, os
+
+# Inicialização
+pygame.init()
+WIDTH, HEIGHT = 1024, 768
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("Velozes e Furiosos Drift Ultimate")
+clock = pygame.time.Clock()
+FPS = 60
+
+# Diretórios
+SPRITES_DIR = "assets/sprites"
+SOUNDS_DIR = "assets/sounds"
+
+# Cores
+WHITE, BLACK, GRAY, RED, BLUE, GREEN, YELLOW = (255,255,255),(0,0,0),(50,50,50),(255,0,0),(0,0,255),(0,255,0),(255,255,0)
+
+# Sons
+def load_sound(name):
+    path = os.path.join(SOUNDS_DIR, name)
+    return pygame.mixer.Sound(path) if os.path.exists(path) else None
+
+motor_sound = load_sound("motor.wav")
+drift_sound = load_sound("drift.wav")
+collision_sound = load_sound("collision.wav")
+
+# Classes
+class Car:
+    def __init__(self, name, speed, drift, sprite_file):
+        self.name = name
+        self.speed_max = speed
+        self.drift = drift
+        self.width, self.height = 60,120
+        self.x = WIDTH//2 - self.width//2
+        self.y = HEIGHT - 200
+        self.angle = 0
+        self.speed = 0
+        self.wheel_size = 8
+        self.neon = False
+        self.color = RED
+        try:
+            img_path = os.path.join(SPRITES_DIR, sprite_file)
+            self.sprite = pygame.image.load(img_path).convert_alpha()
+            self.sprite = pygame.transform.scale(self.sprite,(self.width,self.height))
+        except:
+            self.sprite = pygame.Surface((self.width,self.height))
+            self.sprite.fill(self.color)
+
+    def update(self, keys):
+        if keys["up"]: self.speed += 0.3
+        elif keys["down"]: self.speed -= 0.2
+        else: self.speed *= 0.97
+        self.speed = max(0, min(self.speed, self.speed_max))
+        if keys["left"]: self.angle += self.drift*(self.speed/self.speed_max)
+        if keys["right"]: self.angle -= self.drift*(self.speed/self.speed_max)
+        rad = math.radians(self.angle)
+        self.x += self.speed*math.sin(rad)
+        self.y -= self.speed*math.cos(rad)
+        self.x = max(0, min(WIDTH - self.width, self.x))
+
+    def draw(self, surface):
+        car_surf = self.sprite.copy()
+        pygame.draw.circle(car_surf, YELLOW, (self.width//4, self.height-10), self.wheel_size)
+        pygame.draw.circle(car_surf, YELLOW, (3*self.width//4, self.height-10), self.wheel_size)
+        rotated = pygame.transform.rotate(car_surf, self.angle)
+        rect = rotated.get_rect(center=(self.x+self.width//2, self.y+self.height//2))
+        surface.blit(rotated, rect.topleft)
+
+class Track:
+    def __init__(self, level):
+        self.level = level
+        self.segments = 50 + level
+        self.track = [random.randint(-60,60) for _ in range(self.segments)]
+        self.pos = 0
+        self.scroll = 0
+    def update(self,speed):
+        self.scroll += speed
+        if self.scroll >= 60:
+            self.scroll=0
+            self.pos+=1
+            if self.pos >= len(self.track)-10:
+                self.level += 1
+                self.track = [random.randint(-60,60) for _ in range(50+self.level)]
+                self.pos = 0
+    def draw(self,surface):
+        for i in range(10):
+            if self.pos+i < len(self.track):
+                curve = self.track[self.pos+i]
+                pygame.draw.rect(surface, BLACK,(WIDTH//2+curve,i*60+self.scroll,100,50))
+
+# Partículas simples
+smoke_particles=[]
+def add_smoke(x,y):
+    smoke_particles.append([x+30,y+120,random.randint(5,10)])
+def draw_smoke():
+    for p in smoke_particles:
+        p[1]-=1; p[2]-=0.1
+        pygame.draw.circle(screen, GRAY,(int(p[0]),int(p[1])), max(1,int(p[2])))
+    smoke_particles[:] = [p for p in smoke_particles if p[2]>0]
+
+# Menu
+def main_menu():
+    font = pygame.font.SysFont(None,60)
+    while True:
+        screen.fill(GRAY)
+        screen.blit(font.render("Velozes e Furiosos Drift Ultimate",True,WHITE),(150,50))
+        draw_button("Start",400,250,250,60,GREEN)
+        draw_button("Customização",400,350,250,60,BLUE)
+        draw_button("Sair",400,450,250,60,RED)
+        pygame.display.flip()
+        for event in pygame.event.get():
+            if event.type==pygame.QUIT: pygame.quit();sys.exit()
+            if event.type==pygame.MOUSEBUTTONDOWN:
+                x,y=pygame.mouse.get_pos()
+                if 400<x<650:
+                    if 250<y<310: return "start"
+                    if 350<y<410: car_customization()
+                    if 450<y<510: pygame.quit();sys.exit()
+
+def car_customization():
+    font = pygame.font.SysFont(None,50)
+    customizing=True
+    while customizing:
+        screen.fill(WHITE)
+        screen.blit(font.render("Customização de Carro",True,BLACK),(250,50))
+        pygame.display.flip()
+        for event in pygame.event.get():
+            if event.type==pygame.QUIT: pygame.quit();sys.exit()
+            if event.type==pygame.KEYDOWN: customizing=False
+
+def draw_button(text,x,y,w,h,color):
+    pygame.draw.rect(screen,color,(x,y,w,h))
+    font=pygame.font.SysFont(None,30)
+    screen.blit(font.render(text,True,BLACK),(x+10,y+10))
+
+# Inicializar
+player = Car("Dom",10,5,"dom.png")
+track = Track(1)
+
+def game_loop():
+    global player, track
+    keys={"left":False,"right":False,"up":False,"down":False}
+    score=0
+    running=True
+    while running:
+        screen.fill(GRAY)
+        for event in pygame.event.get():
+            if event.type==pygame.QUIT: pygame.quit();sys.exit()
+            if event.type==pygame.KEYDOWN:
+                if event.key==pygame.K_LEFT: keys["left"]=True
+                if event.key==pygame.K_RIGHT: keys["right"]=True
+                if event.key==pygame.K_UP: keys["up"]=True
+                if event.key==pygame.K_DOWN: keys["down"]=True
+            if event.type==pygame.KEYUP:
+                if event.key==pygame.K_LEFT: keys["left"]=False
+                if event.key==pygame.K_RIGHT: keys["right"]=False
+                if event.key==pygame.K_UP: keys["up"]=False
+                if event.key==pygame.K_DOWN: keys["down"]=False
+        player.update(keys)
+        track.update(player.speed)
+        track.draw(screen)
+        player.draw(screen)
+        add_smoke(player.x,player.y)
+        draw_smoke()
+        pygame.display.flip()
+        clock.tick(FPS)
+
+# Loop principal
+while True:
+    action = main_menu()
+    if action=="start":
+        game_loop()

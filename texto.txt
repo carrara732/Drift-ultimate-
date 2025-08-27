@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<title>Drift Ultimate</title>
+<style>
+  body { margin:0; overflow:hidden; background:#222; }
+  canvas { display:block; margin:auto; background:#555; }
+  #controls {
+    position: fixed; bottom: 10px; width: 100%; text-align: center;
+  }
+  button {
+    width: 70px; height: 50px; font-size: 16px; margin: 5px; border-radius: 10px;
+  }
+</style>
+</head>
+<body>
+  <canvas id="gameCanvas" width="1024" height="768"></canvas>
+  <div id="controls">
+    <button id="left">⟵</button>
+    <button id="right">⟶</button>
+    <button id="up">▲</button>
+    <button id="down">▼</button>
+    <button id="drift">Drift</button>
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>

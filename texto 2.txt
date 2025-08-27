@@ -1,0 +1,68 @@
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let keys = {up:false, down:false, left:false, right:false, drift:false};
+
+// Carro
+const player = {x:512, y:650, speed:0, speedMax:6, drift:4, width:40, height:60};
+
+// Pista
+let track = Array.from({length:50}, ()=>Math.random()*120-60);
+let scroll = 0;
+
+// Bind botões touch
+['left','right','up','down','drift'].forEach(k=>{
+    document.getElementById(k).addEventListener('touchstart',()=>keys[k]=true);
+    document.getElementById(k).addEventListener('touchend',()=>keys[k]=false);
+});
+
+// Atualização do jogo
+function update(){
+    // Velocidade
+    if(keys.up) player.speed+=0.3;
+    else if(keys.down) player.speed-=0.1;
+    else player.speed*=0.97;
+    player.speed = Math.max(0, Math.min(player.speed, player.speedMax));
+
+    // Drift
+    let driftMult = keys.drift?2:1;
+    if(keys.left) player.x -= player.drift * driftMult;
+    if(keys.right) player.x += player.drift * driftMult;
+
+    player.x = Math.max(0, Math.min(canvas.width - player.width, player.x));
+
+    // Rolagem da pista
+    scroll += player.speed;
+    if(scroll > 60){
+        scroll = 0;
+        track.push(Math.random()*120-60);
+        track.shift();
+    }
+}
+
+// Desenho do jogo
+function draw(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    // Desenhar pista
+    const segHeight = canvas.height/10;
+    for(let i=0; i<10; i++){
+        let curve = track[i];
+        let xCenter = canvas.width/2 + curve;
+        ctx.fillStyle = "#444";
+        ctx.fillRect(xCenter-50, i*segHeight + (segHeight-scroll), 100, segHeight-5);
+    }
+
+    // Desenhar carro
+    ctx.fillStyle = "red";
+    ctx.fillRect(player.x, player.y, player.width, player.height);
+}
+
+// Loop do jogo
+function gameLoop(){
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
